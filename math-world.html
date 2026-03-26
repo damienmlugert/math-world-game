@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Math World – Mixed Numbers Adventure!</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #1a1a2e;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    overflow: hidden;
+    user-select: none;
+  }
+  #gameWrapper {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  #hud {
+    width: 900px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 16px;
+    background: rgba(0,0,0,0.5);
+    border-radius: 12px 12px 0 0;
+    border: 2px solid #00e5ff;
+    border-bottom: none;
+    color: white;
+    font-size: 18px;
+    font-weight: bold;
+  }
+  #hud .lives { color: #ff6b6b; font-size: 20px; }
+  #hud .score { color: #ffd700; }
+  #hud .level { color: #a8ff78; }
+  canvas {
+    display: block;
+    border: 2px solid #00e5ff;
+    border-radius: 0 0 12px 12px;
+    box-shadow: 0 0 40px rgba(0, 229, 255, 0.3);
+  }
+
+  /* Modal overlay */
+  #questionModal {
+    display: none;
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    background: linear-gradient(135deg, #1e3c72, #2a5298);
+    border: 4px solid #00e5ff;
+    border-radius: 20px;
+    padding: 30px 40px;
+    text-align: center;
+    color: white;
+    z-index: 10;
+    box-shadow: 0 0 50px rgba(0,229,255,0.5);
+    min-width: 480px;
+    animation: popIn 0.25s ease-out;
+  }
+  @keyframes popIn {
+    from { transform: translate(-50%, -50%) scale(0.6); opacity: 0; }
+    to   { transform: translate(-50%, -50%) scale(1);   opacity: 1; }
+  }
+  #questionModal h2 {
+    font-size: 22px;
+    margin-bottom: 8px;
+    color: #ffd700;
+    text-shadow: 0 0 10px rgba(255,215,0,0.5);
+  }
+  #questionText {
+    font-size: 32px;
+    font-weight: bold;
+    margin: 16px 0;
+    color: white;
+    letter-spacing: 1px;
+  }
+  #answerChoices {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .choiceBtn {
+    background: linear-gradient(135deg, #0f3460, #16213e);
+    border: 2px solid #00e5ff;
+    border-radius: 12px;
+    color: white;
+    font-size: 22px;
+    font-weight: bold;
+    padding: 14px 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .choiceBtn:hover { background: #00e5ff; color: #1a1a2e; transform: scale(1.05); }
+  .choiceBtn.correct { background: #00e676 !important; border-color: #00e676; animation: flash 0.4s; }
+  .choiceBtn.wrong   { background: #ff1744 !important; border-color: #ff1744; animation: shake 0.3s; }
+  @keyframes flash { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+
+  #hintText {
+    font-size: 14px;
+    color: #a8ff78;
+    margin-top: 10px;
+    min-height: 20px;
+  }
+
+  /* Start/End screen */
+  #startScreen, #gameOverScreen, #winScreen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(10,10,30,0.92);
+    border-radius: 0 0 12px 12px;
+    z-index: 20;
+    color: white;
+    text-align: center;
+    padding: 20px;
+  }
+  #startScreen h1 { font-size: 42px; color: #ffd700; text-shadow: 0 0 20px gold; margin-bottom: 10px; }
+  #startScreen p  { font-size: 18px; color: #a8ff78; margin-bottom: 6px; max-width: 500px; }
+  #startScreen .controls { font-size: 15px; color: #ccc; margin: 10px 0 20px; line-height: 1.8; }
+  .bigBtn {
+    background: linear-gradient(135deg, #ffd700, #ff9800);
+    border: none;
+    border-radius: 16px;
+    padding: 16px 40px;
+    font-size: 24px;
+    font-weight: bold;
+    color: #1a1a2e;
+    cursor: pointer;
+    box-shadow: 0 6px 24px rgba(255,215,0,0.4);
+    transition: transform 0.1s;
+    margin-top: 10px;
+  }
+  .bigBtn:hover { transform: scale(1.07); }
+  #gameOverScreen h1 { font-size: 52px; color: #ff6b6b; margin-bottom: 16px; }
+  #gameOverScreen p  { font-size: 22px; margin-bottom: 6px; }
+  #winScreen h1 { font-size: 44px; color: #ffd700; margin-bottom: 16px; }
+  #winScreen p  { font-size: 20px; margin-bottom: 6px; color: #a8ff78; }
+
+  #floatingMsg {
+    position: absolute;
+    font-size: 28px;
+    font-weight: bold;
+    pointer-events: none;
+    animation: floatUp 1.2s ease-out forwards;
+    z-index: 30;
+    text-shadow: 0 2px 8px black;
+  }
+  @keyframes floatUp {
+    0%   { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-80px) scale(1.3); }
+  }
+</style>
+</head>
+<body>
+<div id="gameWrapper">
+  <div id="hud">
+    <span class="lives" id="livesHud">❤️ ❤️ ❤️</span>
+    <span id="levelHud" class="level">🌟 World 1</span>
+    <span class="score">⭐ Score: <span id="scoreHud">0</span></span>
+  </div>
+  <canvas id="gameCanvas" width="900" height="520"></canvas>
+
+  <!-- Question Modal -->
+  <div id="questionModal">
+    <h2>🧮 Solve the Math Problem!</h2>
+    <div id="questionText"></div>
+    <div id="answerChoices"></div>
+    <div id="hintText"></div>
+  </div>
+
+  <!-- Start Screen -->
+  <div id="startScreen">
+    <h1>🎮 Math World!</h1>
+    <p>Collect all the gold coins by solving mixed numbers problems!</p>
+    <div class="controls">
+      ⬅️➡️ Arrow keys (or A/D) to move &nbsp;|&nbsp; ⬆️ (or W / Space) to jump<br>
+      Touch the ❓ coin to get a question — answer right to collect it!<br>
+      Get 3 wrong = lose a life. Collect all coins to win the level!
+    </div>
+    <button class="bigBtn" onclick="startGame()">▶ Play Now!</button>
+  </div>
+
+  <!-- Game Over -->
+  <div id="gameOverScreen" style="display:none">
+    <h1>💀 Game Over!</h1>
+    <p>Final Score: <span id="finalScore">0</span></p>
+    <p>Don't give up — practice makes perfect! 💪</p>
+    <button class="bigBtn" onclick="startGame()">🔄 Try Again</button>
+  </div>
+
+  <!-- Win Screen -->
+  <div id="winScreen" style="display:none">
+    <h1>🏆 You Win!</h1>
+    <p id="winMsg">Amazing job with mixed numbers!</p>
+    <p>Final Score: <span id="winScore">0</span></p>
+    <button class="bigBtn" onclick="nextLevel()">➡️ Next Level!</button>
+    <button class="bigBtn" style="background:linear-gradient(135deg,#00e5ff,#0077b6); margin-left:12px;" onclick="startGame()">🔄 Restart</button>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// MATH ENGINE — mixed numbers add/subtract
+// ─────────────────────────────────────────────
+function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
+function simplify(n, d) {
+  if (d < 0) { n = -n; d = -d; }
+  const g = gcd(Math.abs(n), Math.abs(d));
+  return [n/g, d/g];
+}
+function addFracs(n1,d1,n2,d2) {
+  const n = n1*d2 + n2*d1, d = d1*d2;
+  return simplify(n, d);
+}
+function fracToStr(w, n, d) {
+  if (n === 0) return `${w}`;
+  return `${w} ${n}/${d}`;
+}
+function mixedToImproper(w, n, d) { return [w*d + n, d]; }
+function improperToMixed(n, d) {
+  const w = Math.floor(n/d), r = n % d;
+  return [w, r, d];
+}
+
+const DENOMINATORS = [2, 3, 4, 6];
+
+function randomMixedNumber(maxWhole = 5) {
+  const d = DENOMINATORS[Math.floor(Math.random()*DENOMINATORS.length)];
+  const w = Math.floor(Math.random()*maxWhole) + 1;
+  const n = Math.floor(Math.random()*(d-1)) + 1; // 1..d-1
+  return { w, n, d };
+}
+
+function generateQuestion(level) {
+  let attempts = 0;
+  while (attempts++ < 100) {
+    const a = randomMixedNumber(level+1);
+    const b = randomMixedNumber(level+1);
+    const op = Math.random() < 0.5 ? '+' : '-';
+
+    // Get improper fractions with common denom
+    const lcd = (a.d * b.d) / gcd(a.d, b.d);
+    const [aN, aD] = [a.w * a.d + a.n, a.d];
+    const [bN, bD] = [b.w * b.d + b.n, b.d];
+
+    const rN = (op === '+')
+      ? aN*(lcd/aD) + bN*(lcd/bD)
+      : aN*(lcd/aD) - bN*(lcd/bD);
+
+    if (rN <= 0) continue; // skip negatives for 4th graders
+
+    const [sn, sd] = simplify(rN, lcd);
+    const [rw, rnum, rden] = improperToMixed(sn, sd);
+
+    const aStr = fracToStr(a.w, a.n, a.d);
+    const bStr = fracToStr(b.w, b.n, b.d);
+    const questionText = `${aStr}  ${op}  ${bStr}  =  ?`;
+    const answerStr = fracToStr(rw, rnum, rden);
+
+    // Generate 3 wrong answers
+    const wrongs = new Set();
+    while (wrongs.size < 3) {
+      const variant = Math.floor(Math.random()*3);
+      let ww = rw, wn = rnum, wd = rden;
+      if (variant === 0) ww = Math.max(1, rw + (Math.random()<0.5?1:-1));
+      else if (variant === 1) wn = rnum + (Math.random()<0.5?1:-1);
+      else wd = rden === 2 ? 3 : (rden === 3 ? 4 : 2);
+      if (wn < 0 || wn >= wd || ww < 0) continue;
+      const ws = fracToStr(ww, wn, wd);
+      if (ws !== answerStr) wrongs.add(ws);
+    }
+
+    const choices = [answerStr, ...wrongs].sort(() => Math.random()-0.5);
+
+    // Hint: step by step
+    const hint = `💡 Hint: Convert to improper fractions, find a common denominator (${lcd}), then ${op === '+' ? 'add' : 'subtract'}!`;
+
+    return { questionText, answerStr, choices, hint };
+  }
+}
+
+// ─────────────────────────────────────────────
+// GAME ENGINE
+// ─────────────────────────────────────────────
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+// Colors
+const SKY_TOP    = '#1a1a4e';
+const SKY_BOT    = '#0d3b6e';
+const PLATFORM_C = ['#e67e22','#e74c3c','#27ae60','#8e44ad','#2980b9','#f39c12'];
+const COIN_C     = '#ffd700';
+const PLAYER_C   = '#00e5ff';
+
+let state = 'start'; // start | playing | question | gameover | win
+let score = 0, lives = 3, level = 1;
+let questionData = null;
+let wrongThisQuestion = 0;
+let animFrame;
+let bgScrollX = 0;
+
+// ── Player ──
+const GRAV = 0.55, JUMP = -13, SPEED = 4.5;
+let player = {};
+function resetPlayer() {
+  player = {
+    x: 80, y: 300,
+    vx: 0, vy: 0,
+    w: 36, h: 44,
+    onGround: false,
+    dir: 1, // 1=right -1=left
+    frame: 0, frameTimer: 0,
+    blinkTimer: 0,
+  };
+}
+
+// ── Platforms ──
+function makePlatforms(lvl) {
+  const plats = [
+    // ground
+    { x: -200, y: 470, w: 1400, h: 60, color: '#27ae60', ground: true },
+  ];
+  // floating platforms
+  const configs = [
+    [150, 350, 160], [360, 280, 140], [560, 330, 160],
+    [720, 250, 120], [540, 180, 130], [280, 200, 110],
+    [80,  240, 110], [820, 380, 120], [100, 380, 90],
+  ];
+  configs.forEach(([x,y,w],i) => {
+    plats.push({ x, y, w, h: 20, color: PLATFORM_C[i % PLATFORM_C.length], ground: false });
+  });
+  return plats;
+}
+
+// ── Coins (question blocks) ──
+function makeCoins(lvl) {
+  const positions = [
+    [180, 310], [390, 240], [590, 290], [750, 210],
+    [560, 140], [310, 160], [130, 200], [840, 340],
+    [140, 340], [470, 420], [670, 420], [240, 420],
+  ];
+  return positions.map(([x,y]) => ({
+    x, y, r: 18, collected: false,
+    bobOffset: Math.random()*Math.PI*2,
+    question: generateQuestion(lvl),
+  }));
+}
+
+let platforms, coins;
+
+function startGame(lvl = 1) {
+  level = lvl;
+  score = (lvl === 1) ? 0 : score;
+  lives = 3;
+  platforms = makePlatforms(level);
+  coins = makeCoins(level);
+  resetPlayer();
+  document.getElementById('startScreen').style.display = 'none';
+  document.getElementById('gameOverScreen').style.display = 'none';
+  document.getElementById('winScreen').style.display = 'none';
+  updateHud();
+  state = 'playing';
+  if (animFrame) cancelAnimationFrame(animFrame);
+  loop();
+}
+window.startGame = startGame;
+
+function nextLevel() {
+  level++;
+  platforms = makePlatforms(level);
+  coins = makeCoins(level);
+  resetPlayer();
+  document.getElementById('winScreen').style.display = 'none';
+  updateHud();
+  state = 'playing';
+  if (animFrame) cancelAnimationFrame(animFrame);
+  loop();
+}
+window.nextLevel = nextLevel;
+
+function updateHud() {
+  const liveStr = ['','❤️','❤️ ❤️','❤️ ❤️ ❤️'][Math.max(0,lives)] || '';
+  document.getElementById('livesHud').textContent = liveStr || '💀';
+  document.getElementById('scoreHud').textContent = score;
+  document.getElementById('levelHud').textContent = `🌟 World ${level}`;
+}
+
+// ── Controls ──
+const keys = {};
+document.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (['ArrowLeft','ArrowRight','ArrowUp','Space'].includes(e.code)) e.preventDefault();
+});
+document.addEventListener('keyup', e => keys[e.code] = false);
+
+// ── Physics ──
+function updatePlayer() {
+  if (state !== 'playing') return;
+
+  // horizontal
+  if (keys['ArrowLeft'] || keys['KeyA']) { player.vx = -SPEED; player.dir = -1; }
+  else if (keys['ArrowRight'] || keys['KeyD']) { player.vx = SPEED; player.dir = 1; }
+  else player.vx *= 0.7;
+
+  // jump
+  if ((keys['ArrowUp'] || keys['KeyW'] || keys['Space']) && player.onGround) {
+    player.vy = JUMP;
+    player.onGround = false;
+  }
+
+  player.vy += GRAV;
+  player.x += player.vx;
+  player.y += player.vy;
+
+  // walking animation
+  if (Math.abs(player.vx) > 0.5) {
+    player.frameTimer++;
+    if (player.frameTimer > 8) { player.frame = 1 - player.frame; player.frameTimer = 0; }
+  } else player.frame = 0;
+
+  player.onGround = false;
+
+  // platform collision
+  for (const p of platforms) {
+    if (
+      player.x + player.w > p.x && player.x < p.x + p.w &&
+      player.y + player.h > p.y && player.y + player.h < p.y + p.h + 20 &&
+      player.vy >= 0
+    ) {
+      player.y = p.y - player.h;
+      player.vy = 0;
+      player.onGround = true;
+    }
+  }
+
+  // walls
+  if (player.x < 0) player.x = 0;
+  if (player.x + player.w > W) player.x = W - player.w;
+
+  // fall off screen
+  if (player.y > H + 50) {
+    loseLife();
+    resetPlayer();
+  }
+}
+
+function loseLife() {
+  lives--;
+  updateHud();
+  spawnMsg('💔 Oops!', player.x + W/2 - 50, player.y - 40, '#ff6b6b');
+  if (lives <= 0) {
+    state = 'gameover';
+    document.getElementById('finalScore').textContent = score;
+    document.getElementById('gameOverScreen').style.display = 'flex';
+  }
+}
+
+// ── Coin collision ──
+function checkCoins() {
+  if (state !== 'playing') return;
+  const px = player.x + player.w/2, py = player.y + player.h/2;
+  for (const c of coins) {
+    if (c.collected) continue;
+    const dx = px - c.x, dy = py - c.y;
+    if (Math.sqrt(dx*dx+dy*dy) < c.r + 20) {
+      openQuestion(c);
+      break;
+    }
+  }
+}
+
+function openQuestion(coin) {
+  state = 'question';
+  questionData = { coin, wrongCount: 0 };
+  wrongThisQuestion = 0;
+  const modal = document.getElementById('questionModal');
+  document.getElementById('questionText').innerHTML = renderMixedHTML(coin.question.questionText);
+  document.getElementById('hintText').textContent = '';
+  const choices = document.getElementById('answerChoices');
+  choices.innerHTML = '';
+  coin.question.choices.forEach(ch => {
+    const btn = document.createElement('button');
+    btn.className = 'choiceBtn';
+    btn.innerHTML = renderMixedHTML(ch);
+    btn.onclick = () => checkAnswer(btn, ch, coin);
+    choices.appendChild(btn);
+  });
+  modal.style.display = 'block';
+}
+
+function renderMixedHTML(str) {
+  // Convert "3 1/2" to styled HTML with stacked fraction
+  return str.replace(/(\d+)\s+(\d+)\/(\d+)/g, (m,w,n,d) =>
+    `${w}<span style="display:inline-block;vertical-align:middle;margin:0 3px;text-align:center;font-size:0.7em;line-height:1.1">
+      <span style="display:block;border-bottom:2px solid white;padding:0 3px">${n}</span>
+      <span style="display:block;padding:0 3px">${d}</span>
+    </span>`
+  ).replace(/(\d+)\/(\d+)/g, (m,n,d) =>
+    `<span style="display:inline-block;vertical-align:middle;margin:0 3px;text-align:center;font-size:0.7em;line-height:1.1">
+      <span style="display:block;border-bottom:2px solid white;padding:0 3px">${n}</span>
+      <span style="display:block;padding:0 3px">${d}</span>
+    </span>`
+  );
+}
+
+function checkAnswer(btn, choice, coin) {
+  const btns = document.querySelectorAll('.choiceBtn');
+  btns.forEach(b => b.style.pointerEvents = 'none');
+
+  if (choice === coin.question.answerStr) {
+    btn.classList.add('correct');
+    coin.collected = true;
+    score += Math.max(10, 30 - wrongThisQuestion * 10);
+    updateHud();
+    spawnMsg(wrongThisQuestion === 0 ? '⭐ +30!' : '+10!', W/2-40, H/2-80, '#ffd700');
+    setTimeout(() => {
+      document.getElementById('questionModal').style.display = 'none';
+      state = 'playing';
+      // check win
+      if (coins.every(c => c.collected)) {
+        setTimeout(showWin, 300);
+      }
+    }, 800);
+  } else {
+    btn.classList.add('wrong');
+    wrongThisQuestion++;
+    document.getElementById('hintText').textContent = coin.question.hint;
+    if (wrongThisQuestion >= 2) {
+      // show correct answer highlight
+      btns.forEach(b => {
+        if (b.innerHTML === renderMixedHTML(coin.question.answerStr) || b.textContent.trim() === coin.question.answerStr) {
+          b.style.background = '#00e676';
+          b.style.borderColor = '#00e676';
+        }
+      });
+    }
+    setTimeout(() => {
+      btns.forEach(b => { b.style.pointerEvents = 'auto'; b.classList.remove('wrong'); });
+      if (wrongThisQuestion >= 3) {
+        document.getElementById('questionModal').style.display = 'none';
+        state = 'playing';
+        loseLife();
+      }
+    }, 600);
+  }
+}
+
+function showWin() {
+  state = 'win';
+  document.getElementById('winScore').textContent = score;
+  document.getElementById('winMsg').textContent =
+    level < 3 ? `🎉 Level ${level} complete! Ready for harder problems?`
+              : `🏆 You mastered all 3 worlds! You're a math champion!`;
+  if (level >= 3) document.getElementById('winScreen').querySelector('button:first-of-type').style.display = 'none';
+  document.getElementById('winScreen').style.display = 'flex';
+}
+
+// ── Floating messages ──
+function spawnMsg(text, x, y, color) {
+  const el = document.createElement('div');
+  el.className = 'floatingMsg';
+  el.textContent = text;
+  el.style.color = color;
+  el.style.left = Math.min(W - 80, Math.max(20, x)) + 'px';
+  el.style.top  = (y + 50) + 'px'; // offset for HUD
+  document.getElementById('gameWrapper').appendChild(el);
+  setTimeout(() => el.remove(), 1300);
+}
+
+// ── Drawing ──
+function drawBackground() {
+  // Gradient sky
+  const grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0, '#0d1b4e');
+  grad.addColorStop(1, '#1a3a6e');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0,0,W,H);
+
+  // Stars
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  const starPositions = [[50,30],[120,60],[200,20],[340,45],[450,15],[600,50],[700,25],[800,40],[870,10],[30,80],[160,90],[420,80],[680,70],[820,85]];
+  for (const [sx,sy] of starPositions) {
+    ctx.beginPath();
+    ctx.arc(sx, sy, 1.5, 0, Math.PI*2);
+    ctx.fill();
+  }
+
+  // Clouds
+  drawCloud(100, 100, 80);
+  drawCloud(400, 70, 100);
+  drawCloud(700, 90, 85);
+}
+
+function drawCloud(x, y, size) {
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.beginPath();
+  ctx.arc(x, y, size*0.5, 0, Math.PI*2);
+  ctx.arc(x+size*0.4, y-size*0.1, size*0.4, 0, Math.PI*2);
+  ctx.arc(x+size*0.7, y, size*0.35, 0, Math.PI*2);
+  ctx.fill();
+}
+
+function drawPlatforms() {
+  for (const p of platforms) {
+    // Shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillRect(p.x+4, p.y+6, p.w, p.h);
+    // Main block
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+    // Highlight top
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    ctx.fillRect(p.x, p.y, p.w, 5);
+    // Roblox-style grid lines
+    ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+    ctx.lineWidth = 1;
+    for (let gx = p.x; gx < p.x + p.w; gx += 20) {
+      ctx.beginPath(); ctx.moveTo(gx, p.y); ctx.lineTo(gx, p.y+p.h); ctx.stroke();
+    }
+  }
+}
+
+function drawCoins(t) {
+  for (const c of coins) {
+    if (c.collected) continue;
+    const bob = Math.sin(t*0.003 + c.bobOffset) * 5;
+    const cx = c.x, cy = c.y + bob;
+
+    // Glow
+    const glow = ctx.createRadialGradient(cx,cy,2,cx,cy,28);
+    glow.addColorStop(0,'rgba(255,215,0,0.3)');
+    glow.addColorStop(1,'rgba(255,215,0,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(cx, cy, 28, 0, Math.PI*2); ctx.fill();
+
+    // Coin body
+    ctx.fillStyle = '#ffd700';
+    ctx.beginPath(); ctx.arc(cx, cy, c.r, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#ffec6e';
+    ctx.beginPath(); ctx.arc(cx-4, cy-4, 7, 0, Math.PI*2); ctx.fill();
+
+    // "?" symbol
+    ctx.fillStyle = '#1a1a2e';
+    ctx.font = 'bold 20px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('?', cx, cy+1);
+  }
+}
+
+function drawPlayer() {
+  const px = player.x, py = player.y;
+  const pw = player.w, ph = player.h;
+  const d  = player.dir;
+
+  ctx.save();
+  ctx.translate(px + pw/2, py + ph/2);
+  if (d < 0) ctx.scale(-1, 1);
+
+  // Body (blocky Roblox style)
+  // Torso
+  ctx.fillStyle = '#00bcd4';
+  ctx.fillRect(-13, -14, 26, 20);
+
+  // Head
+  ctx.fillStyle = '#ffcc80';
+  ctx.fillRect(-11, -28, 22, 18);
+
+  // Eyes
+  ctx.fillStyle = '#1a1a2e';
+  ctx.fillRect(-6, -24, 5, 5);
+  ctx.fillRect(4,  -24, 5, 5);
+
+  // Smile
+  ctx.strokeStyle = '#1a1a2e'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, -17, 5, 0.2, Math.PI-0.2); ctx.stroke();
+
+  // Helmet/hair
+  ctx.fillStyle = '#ffd700';
+  ctx.fillRect(-12, -30, 24, 8);
+  ctx.fillRect(-14, -24, 4, 6);
+
+  // Arms
+  const armY = player.frame ? -8 : -4;
+  ctx.fillStyle = '#00bcd4';
+  ctx.fillRect(-18, armY, 6, 16);
+  ctx.fillRect(12, -armY+2, 6, 16);
+
+  // Legs
+  const legOff = player.frame ? 3 : 0;
+  ctx.fillStyle = '#1565c0';
+  ctx.fillRect(-11, 6, 10, 16 + legOff);
+  ctx.fillRect(1,   6, 10, 16 - legOff);
+
+  // Shoes
+  ctx.fillStyle = '#1a1a2e';
+  ctx.fillRect(-12, 20 + legOff, 12, 6);
+  ctx.fillRect(0,   20 - legOff, 12, 6);
+
+  ctx.restore();
+}
+
+// ── Main loop ──
+let lastTime = 0;
+function loop(ts = 0) {
+  animFrame = requestAnimationFrame(loop);
+  const dt = ts - lastTime; lastTime = ts;
+
+  ctx.clearRect(0, 0, W, H);
+  drawBackground();
+  drawPlatforms();
+  drawCoins(ts);
+
+  if (state === 'playing') {
+    updatePlayer();
+    checkCoins();
+  }
+  drawPlayer();
+
+  // HUD decorations
+  drawHudDecor();
+}
+
+function drawHudDecor() {
+  // Progress bar
+  const total = coins.length;
+  const done  = coins.filter(c=>c.collected).length;
+  const bw = 200, bh = 14;
+  const bx = W/2 - bw/2, by = H - 24;
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.fillRect(bx, by, bw, bh);
+  ctx.fillStyle = '#ffd700';
+  ctx.fillRect(bx, by, bw*(done/total), bh);
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+  ctx.strokeRect(bx, by, bw, bh);
+  ctx.fillStyle = 'white'; ctx.font = 'bold 11px Arial';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(`${done} / ${total} coins`, W/2, by + bh/2);
+}
+
+// Start the render loop so canvas isn't blank on start screen
+loop();
+</script>
+</body>
+</html>
